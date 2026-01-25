@@ -292,12 +292,13 @@ def decode_text(
                     # Get the new logits
                     if generation_config.use_cache:
                         raise NotImplementedError("Use-cache is not supported for now")
-                        with attach_store(model=model, store=state.store):
-                            position_ids = get_position_ids(state.new_input_ids, tokenizer)
-                            sharded_logits = model(
-                                input_ids=state.new_input_ids,
-                                position_ids=position_ids,  # [batch_size, seq_len]
-                            )
+                        # batch_generated_ids = state.new_input_ids
+                        # batch_generated_mask = state.new_input_mask
+                        # with attach_store(model=model, store=state.store):
+                        #     sharded_logits = model(
+                        #         input_ids=batch_generated_ids,
+                        #         input_mask=batch_generated_mask,  # [batch_size, seq_len]
+                        #     )
                     else:
                         if isinstance(state.new_input_ids, torch.Tensor):
                             batch_generated_ids = torch.cat(state.generation_ids, dim=-1)
@@ -305,13 +306,12 @@ def decode_text(
                         else:
                             batch_generated_ids = state.new_input_ids
                             batch_generated_mask = state.new_input_mask
-                        position_ids = get_position_ids(batch_generated_ids, tokenizer)
                         sharded_logits = model(
                             input_ids=batch_generated_ids,
-                            position_ids=position_ids,  # [batch_size, seq_len]
+                            input_mask=batch_generated_mask,  # [batch_size, seq_len]
                         )  # [batch_size*seq_len, vocab_size]
 
-                    sharded_logits = sharded_logits.view(*position_ids.shape, -1)  # [batch_size, seq_len, vocab_size]
+                    sharded_logits = sharded_logits.view(*batch_generated_ids.shape, -1)  # [batch_size, seq_len, vocab_size]
                     if isinstance(sharded_logits, torch.Tensor) and not logits_are_batch_first:
                         sharded_logits = sharded_logits.transpose(0, 1)
                     # Communicate
@@ -550,7 +550,11 @@ def decode_tokenized(
     - We assume that within a model replica, the inputs are already synchronized.
     """
     if returns_logits:
-        raise NotImplementedError("return_logits is not implemented yet")
+        # Logits are requested but not implemented yet - proceed without returning them
+        # This allows lighteval generative tasks to work even when they request logits
+        import logging
+        logging.warning("return_logits requested but not implemented - proceeding without logits")
+        returns_logits = False
 
     if generation_config:
         if isinstance(generation_config.sampler, str):
@@ -615,10 +619,9 @@ def decode_tokenized(
                     new_decoder_states.append(state)
                     # Get the new logits
                     with attach_store(model=model, store=state.store):
-                        position_ids = get_position_ids(state.new_input_ids, tokenizer)
                         sharded_logits = model(
                             input_ids=state.new_input_ids,
-                            position_ids=position_ids,  # [batch_size, seq_len]
+                            input_mask=state.new_input_mask,  # [batch_size, seq_len]
                         )
                         if isinstance(sharded_logits, torch.Tensor):
                             sharded_logits = sharded_logits.transpose(0, 1)

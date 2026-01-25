@@ -1,0 +1,27 @@
+# Reasoning & Common Sense
+arc:easy|0
+arc:challenge|0
+boolq:contrastset|0
+boolq|0
+piqa|0
+siqa|0
+hellaswag|0
+winogrande|0
+openbookqa|0
+
+# Commonsense-QA
+commonsenseqa|0
+
+# Knowledge & General QA
+mmlu|0
+
+# Complex Reasoning
+gpqa:mc|0
+gpqa:diamond|0
+gpqa:main|0
+
+# Mathematical Reasoning
+gsm8k|0
+
+# Instruction Following
+ifeval|0
